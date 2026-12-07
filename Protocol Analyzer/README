@@ -1,0 +1,108 @@
+# Protocol Analyzer v2 - MCU Communication Firmware for BENCH SMX ; ECEN-404-2026
+
+Firmware for an ESP32-C3 that acts as a BLE bridge between a phone app and an FPGA-based protocol analyzer. The app sends a command over BLE to pick a protocol to capture. The MCU configures the FPGA over SPI, waits for it to report ready, reads the captured message back, and forwards it to the app over BLE. It also reports battery level from a 1-Wire coulomb counter.
+
+## Features
+
+- BLE (device name: `ProtocolAnalyzer v2`)
+- Protocol selection: I2C, SPI0-3, TTL, RS232, RS485/422, CAN
+- SPI master link to the FPGA (1 MHz, mode 0, MSB first, 8-bit or 16-bit transactions)
+- Protocol state machine with timeouts and retries
+- Error byte attached to each message returned to the app
+- Battery percentage reporting every 30s
+- Serial debug logging at 115200 baud
+
+## Hardware
+
+- MCU: ESP32-C3 & ESP32-S3 Devkit (change requirements below)
+- FPGA: SPI slave that implements the command set below
+- Fuel gauge: 1-Wire coulomb counter with a pull-up control pin 
+- Battery: 2500 mAh (`BATTERY_MAH`)
+
+### Pin map (ESP32-C3)
+
+Signal / GPIO
+FPGA MISO / 4 
+FPGA MOSI / 5
+FPGA SCLK / 7 
+FPGA CS   / 6 
+1-Wire data / 1
+Status LED / 0 / BLE connection indicator (unused in final product, if desired uncomment heartbeat line at the end of BLE update function)
+
+Commented-out pins for an ESP32 DevKit (SCK 18, MOSI 23, MISO 19, CS 5, LED 2) are in `main.cpp` and `spi_fpga.cpp`. To build for the DevKit, swap the pin definitions and change the SPI instance from `SPI` to `VSPI` in `spi_fpga.cpp`.
+
+## Software dependencies
+
+- Arduino framework for ESP32 (Arduino-ESP32 core with ESP32-C3 support)
+- PlatformIO Core, version 6.2.0
+- Built-in libraries: `Arduino.h`, `SPI.h`
+- A BLE stack used by `interfaces/ble_manager.h` 
+- A 1-Wire library used by `coulomb_counter.h` (TODO: e.g. OneWire, plus whichever gauge driver you use)
+
+## Project structure
+
+File / Role 
+`main.cpp` / Setup and main loop. Wires BLE, SPI, the protocol manager, and the gauge together. 
+`communication/ble/protocol_manager.{h,cpp}` / Command handling, state machine, and the ring buffer that holds FPGA data 
+`spi_fpga.{h,cpp}` / Low-level SPI driver for the FPGA 
+`interfaces/ble_manager.{h,cpp}` / BLE server, command handling, and data/battery notifications 
+`coulomb_counter.{h,cpp}` / Battery gauge driver 
+
+Initialization order matters: BLE is created first, then SPI, to ensure memory is allocated properly.
+
+## Build and flash
+
+1. Install the toolchain (PlatformIO or Arduino IDE with the ESP32 core).
+2. Confirm the pin definitions in `main.cpp` and `spi_fpga.cpp` match your board.
+3. Build and upload to the ESP32-C3 or ESP32 Devkit.
+4. Open the serial monitor at 115200 baud. You should see the build timestamp and `System ready`.
+
+## Usage
+
+1. Power the board and wait for `Waiting for BLE connection...`.
+2. Connect to `ProtocolAnalyzer v2` from the app.
+3. Write a 16-bit protocol command to the command characteristic.
+4. The device replies `CMD_OK` if the command was accepted or `CMD_ERR` if it was rejected (for example, the device is busy).
+5. When the FPGA has data, the device notifies the app with the message.
+
+Commands are accepted only when the state machine is IDLE, COMPLETE, or ERROR.
+
+## Commands
+
+Command / Description /
+`PROTOCOL_I2C`, `PROTOCOL_SPI0-3`, `PROTOCOL_TTL`, `PROTOCOL_RS232`, `PROTOCOL_RS485`, `PROTOCOL_RS422`, `PROTOCOL_CAN` / Select a protocol and capture one message 
+`PROTOCOL_RESET` / Reset FPGA and MCU state 
+`PROTOCOL_STOP` / Return to IDLE 
+`PROTOCOL_STATUS` / Print FPGA/system status to serial 
+
+See `protocol_manager.h` for protocol command opcode corresponding to the mobile app
+
+## Data format
+
+Every message sent to the app starts with one error byte, followed by the decoded data.
+If the error byte matches the fatal error mask (`0x03` for SPI0-3, `0x01` for everything else including SPI), only the error byte is sent.
+
+## FPGA SPI interface
+
+Every 2 bytes of the header is its own chip-select transaction.
+
+Header Bytes / Purpose 
+`protocol`, `clear`, `start` / Configuration sequence sent as three separate transactions 
+`0x8300` / Read status (ready is `0x0002`)
+`0x8900` / Read error flags (low byte is the error byte) 
+`0x8400` & `0x8500` / Read message length, low & high 
+`0x0600` / Set read address 
+`0x87` then `0x00` per byte | Stream out the message body 
+`0x55`, `0x00` / Reset 
+
+## State machine
+
+IDLE -> CONFIG_SENT -> WAITING_READY -> READING_DATA -> COMPLETE                                                                    
+ERROR (resets to IDLE after timeout)
+
+- Read timeout raises error `0x0002`
+- Unknown command raises error `0xFFFF`
+
+## Battery reporting
+
+Every 30 s the main loop reads percent, voltage, and current from the gauge, sends the percentage to the app over BLE, and logs all three to serial.
