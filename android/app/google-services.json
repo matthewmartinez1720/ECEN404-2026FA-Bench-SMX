@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "681598512466",
+    "firebase_url": "https://bench-smx-default-rtdb.firebaseio.com",
+    "project_id": "bench-smx",
+    "storage_bucket": "bench-smx.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:681598512466:android:ce004e44949ae195b9de8b",
+        "android_client_info": {
+          "package_name": "com.mycompany.benchsmx"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAiydhjH6s34Ta-zSLxE3xcBVKvLbVWghU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
