@@ -7,7 +7,7 @@ module protocol_demo_top_new #(
     parameter integer SPI_SAMPLE_HZ         = CLK_HZ,
     parameter integer SPI_TIMEOUT_CYCLES    = CLK_HZ,
     parameter integer I2C_CAP_BYTES         = 256,
-    parameter integer UART_PROBE_MAX_BAUD   = 250_000,
+    parameter integer UART_PROBE_MAX_BAUD   = 1_000_000,
     parameter integer UART_PROBE_RAW_BYTES  = 2048,
     parameter integer UART_PROBE_OUT_BYTES  = 256,
     parameter integer CAN_MAX_FRAME_BYTES   = 32,
