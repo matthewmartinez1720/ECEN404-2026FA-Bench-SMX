@@ -209,7 +209,7 @@ module protocol_demo_top_new #(
     uart_rx_buffered_autobaud_new #(
         .CLK_HZ    (CLK_HZ),
         .MAX_BAUD  (UART_PROBE_MAX_BAUD),
-        .MIN_BAUD  (1200),
+		.MIN_BAUD  (4800),
         .OVERSAMPLE(16),
         .RAW_BYTES (UART_PROBE_RAW_BYTES),
         .OUT_BYTES (UART_PROBE_OUT_BYTES),
